@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reactor Escape: Chemistry Challenge</title>
+<style>
+  /* ===================== CSS VARIABLES & RESET ===================== */
+  :root {
+    --bg:          #020c1b;
+    --panel:       #0a1628;
+    --panel2:      #0d1e35;
+    --border:      #1a3a5c;
+    --cyan:        #00d4ff;
+    --cyan2:       #00a8cc;
+    --cyan-glow:   rgba(0,212,255,0.15);
+    --cyan-glow2:  rgba(0,212,255,0.35);
+    --green:       #00ff88;
+    --red:         #ff4455;
+    --yellow:      #ffd700;
+    --text:        #cde8ff;
+    --text-dim:    #5a8aa8;
+    --white:       #ffffff;
+    --font-mono:   'Courier New', Courier, monospace;
+    --font-main:   'Segoe UI', system-ui, sans-serif;
+    --radius:      8px;
+    --transition:  0.3s ease;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-main); overflow-x: hidden; }
+
+  /* ===================== SCROLLBAR ===================== */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--panel); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ===================== GRID BG ===================== */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  /* ===================== LAYOUT ===================== */
+  #app {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+
+  .screen { width: 100%; max-width: 800px; display: none; flex-direction: column; gap: 20px; }
+  .screen.active { display: flex; }
+
+  /* ===================== PANELS ===================== */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    box-shadow: 0 0 30px rgba(0,212,255,0.05), inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+  .panel-glow {
+    box-shadow: 0 0 40px var(--cyan-glow), 0 0 80px rgba(0,212,255,0.05), inset 0 1px 0 rgba(255,255,255,0.04);
+    border-color: rgba(0,212,255,0.4);
+  }
+
+  /* ===================== TYPOGRAPHY ===================== */
+  .label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    opacity: 0.7;
+  }
+  h1 { font-size: clamp(28px,5vw,48px); font-weight: 700; letter-spacing: -1px; line-height: 1.1; }
+  h2 { font-size: clamp(18px,3vw,26px); font-weight: 600; }
+  h3 { font-size: 16px; font-weight: 600; color: var(--cyan); }
+
+  /* ===================== CYAN GLOW TEXT ===================== */
+  .glow-text {
+    color: var(--cyan);
+    text-shadow: 0 0 20px var(--cyan), 0 0 40px rgba(0,212,255,0.5);
+  }
+
+  /* ===================== BUTTONS ===================== */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 28px;
+    font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase;
+    border: 1px solid var(--cyan);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--cyan);
+    cursor: pointer;
+    transition: all var(--transition);
+    position: relative; overflow: hidden;
+  }
+  .btn::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: var(--cyan);
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+  .btn span { position: relative; z-index: 1; }
+  .btn:hover::before { opacity: 0.1; }
+  .btn:hover { box-shadow: 0 0 20px var(--cyan-glow2); }
+  .btn:active { transform: scale(0.98); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(0,212,255,0.05));
+    border-color: var(--cyan);
+  }
+  .btn-primary:hover {
+    background: linear-gradient(135deg, rgba(0,212,255,0.25), rgba(0,212,255,0.1));
+    box-shadow: 0 0 30px var(--cyan-glow2);
+  }
+
+  /* ===================== HUD BAR ===================== */
+  #hud {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-family: var(--font-mono); font-size: 12px;
+  }
+  .hud-item { display: flex; flex-direction: column; gap: 2px; }
+  .hud-val { font-size: 16px; font-weight: 700; color: var(--cyan); }
+  .hud-sep { width: 1px; height: 30px; background: var(--border); flex-shrink: 0; }
+  #hud-lives { display: flex; gap: 6px; align-items: center; }
+  .life-icon { font-size: 16px; transition: all 0.3s; }
+  .life-icon.lost { opacity: 0.2; filter: grayscale(1); }
+
+  /* ===================== PROGRESS BAR ===================== */
+  #progress-wrap { flex: 1; min-width: 120px; }
+  #progress-track {
+    height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  #progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--cyan2), var(--cyan));
+    border-radius: 3px;
+    transition: width 0.5s ease;
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  #progress-pct { font-size: 10px; color: var(--text-dim); margin-top: 3px; }
+
+  /* ===================== QUESTION CARD ===================== */
+  #question-card { animation: fadeInUp 0.4s ease; }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  #room-label { margin-bottom: 8px; }
+  #q-number { font-size: 11px; color: var(--text-dim); font-family: var(--font-mono); margin-bottom: 16px; }
+  #question-text { font-size: clamp(15px,2.5vw,18px); line-height: 1.6; color: var(--white); margin-bottom: 24px; }
+
+  /* ===================== ANSWER CHOICES ===================== */
+  #choices { display: flex; flex-direction: column; gap: 10px; }
+  .choice-btn {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 18px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text); font-size: 14px; font-family: var(--font-main);
+    cursor: pointer; text-align: left;
+    transition: all var(--transition);
+    position: relative; overflow: hidden;
+  }
+  .choice-btn::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--cyan); opacity: 0; transition: opacity var(--transition);
+  }
+  .choice-btn:hover:not(:disabled) {
+    border-color: var(--cyan2);
+    background: rgba(0,212,255,0.06);
+    box-shadow: 0 0 15px rgba(0,212,255,0.1);
+  }
+  .choice-btn:hover:not(:disabled)::before { opacity: 1; }
+  .choice-btn .letter {
+    width: 26px; height: 26px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border); border-radius: 4px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    color: var(--cyan); transition: all var(--transition);
+  }
+  .choice-btn:hover:not(:disabled) .letter {
+    background: var(--cyan); color: var(--bg);
+  }
+  .choice-btn.correct {
+    border-color: var(--green) !important;
+    background: rgba(0,255,136,0.08) !important;
+    color: var(--green);
+  }
+  .choice-btn.correct .letter { background: var(--green); color: var(--bg); border-color: var(--green); }
+  .choice-btn.wrong {
+    border-color: var(--red) !important;
+    background: rgba(255,68,85,0.08) !important;
+    color: var(--red);
+  }
+  .choice-btn.wrong .letter { background: var(--red); color: var(--bg); border-color: var(--red); }
+  .choice-btn:disabled { cursor: default; }
+
+  /* ===================== FEEDBACK ===================== */
+  #feedback {
+    padding: 14px 18px;
+    border-radius: var(--radius);
+    font-size: 14px; line-height: 1.5;
+    display: none;
+    animation: fadeInUp 0.3s ease;
+  }
+  #feedback.correct { background: rgba(0,255,136,0.08); border: 1px solid rgba(0,255,136,0.3); color: var(--green); }
+  #feedback.wrong   { background: rgba(255,68,85,0.08);  border: 1px solid rgba(255,68,85,0.3);  color: var(--red); }
+  #feedback-icon { font-size: 18px; margin-right: 8px; }
+
+  #next-btn { margin-top: 4px; align-self: flex-end; }
+
+  /* ===================== TRANSITION SCREEN ===================== */
+  #transition-screen .panel { text-align: center; padding: 56px 40px; }
+  .transition-icon { font-size: 56px; margin-bottom: 16px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.08);} }
+  .transition-title { font-size: 28px; font-weight: 700; color: var(--cyan); margin-bottom: 8px; text-shadow: 0 0 20px var(--cyan); }
+  .transition-sub { color: var(--text-dim); font-family: var(--font-mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 32px; }
+  .status-line { font-family: var(--font-mono); font-size: 11px; color: var(--green); margin-bottom: 8px; }
+
+  /* ===================== SPLASH / INTRO ===================== */
+  #intro-screen .panel { text-align: center; }
+  .reactor-badge {
+    display: inline-block;
+    width: 80px; height: 80px;
+    border: 2px solid var(--cyan);
+    border-radius: 50%;
+    margin: 0 auto 24px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+    box-shadow: 0 0 30px var(--cyan-glow2);
+    animation: spin-glow 6s linear infinite;
+  }
+  @keyframes spin-glow {
+    0%   { box-shadow: 0 0 20px var(--cyan-glow2), 0 0 40px rgba(0,212,255,0.1); }
+    50%  { box-shadow: 0 0 40px var(--cyan-glow2), 0 0 80px rgba(0,212,255,0.2); }
+    100% { box-shadow: 0 0 20px var(--cyan-glow2), 0 0 40px rgba(0,212,255,0.1); }
+  }
+  .intro-title { margin-bottom: 4px; }
+  .intro-sub { color: var(--text-dim); margin-bottom: 24px; font-size: 15px; }
+  .stage-list { display: flex; flex-direction: column; gap: 8px; margin: 24px 0; text-align: left; }
+  .stage-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 6px;
+    font-size: 13px;
+  }
+  .stage-num { font-family: var(--font-mono); font-size: 11px; color: var(--cyan); width: 28px; flex-shrink: 0; }
+
+  /* ===================== GAME OVER ===================== */
+  #gameover-screen .panel { text-align: center; padding: 48px 40px; }
+  .gameover-title { font-size: 36px; font-weight: 700; color: var(--red); text-shadow: 0 0 20px rgba(255,68,85,0.6); margin-bottom: 8px; }
+  .gameover-sub { color: var(--text-dim); margin-bottom: 32px; }
+
+  /* ===================== VICTORY / CINEMATIC ===================== */
+  #cinematic-screen .panel { text-align: center; padding: 48px; }
+  .cinematic-status {
+    font-family: var(--font-mono); font-size: 22px; font-weight: 700;
+    color: var(--green); text-shadow: 0 0 20px var(--green);
+    letter-spacing: 4px; margin-bottom: 16px;
+    animation: blink-glow 1.5s ease-in-out infinite;
+  }
+  @keyframes blink-glow {
+    0%,100%{opacity:1;} 50%{opacity:0.7;}
+  }
+  .cinematic-line { font-family: var(--font-mono); font-size: 13px; color: var(--cyan); letter-spacing: 2px; margin-bottom: 6px; opacity: 0; animation: fadeIn 0.5s ease forwards; }
+  .cinematic-line:nth-child(2){animation-delay:0.4s;}
+  .cinematic-line:nth-child(3){animation-delay:0.8s;}
+  .cinematic-line:nth-child(4){animation-delay:1.2s;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+
+  #victory-screen .panel { text-align: center; padding: 48px; }
+  .victory-title { font-size: 32px; font-weight: 700; color: var(--yellow); text-shadow: 0 0 20px rgba(255,215,0,0.5); margin-bottom: 8px; }
+  .victory-sub { color: var(--text-dim); margin-bottom: 32px; font-size: 15px; }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 24px 0; }
+  .stat-box {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; text-align: center;
+  }
+  .stat-val { font-size: 28px; font-weight: 700; color: var(--cyan); font-family: var(--font-mono); }
+  .stat-lbl { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+  .stat-val.green { color: var(--green); }
+  .stat-val.red   { color: var(--red); }
+  .stat-val.yellow{ color: var(--yellow); }
+
+  /* ===================== MUTE BTN ===================== */
+  #mute-btn {
+    position: fixed; top: 16px; right: 16px; z-index: 100;
+    background: var(--panel); border: 1px solid var(--border);
+    color: var(--text-dim); font-size: 18px;
+    width: 38px; height: 38px; border-radius: 50%;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all var(--transition);
+  }
+  #mute-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  /* ===================== SCANLINE OVERLAY ===================== */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+  }
+</style>
+</head>
+<body>
+
+<!-- MUTE BUTTON -->
+<button id="mute-btn" title="Toggle sound">🔊</button>
+
+<div id="app">
+
+  <!-- ===== INTRO SCREEN ===== -->
+  <div id="intro-screen" class="screen active">
+    <div class="panel panel-glow">
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <div class="reactor-badge">⚛</div>
+        <div class="label" style="margin-bottom:12px;">Classified Research Facility - Level 5</div>
+        <h1 class="intro-title glow-text">REACTOR<br>ESCAPE</h1>
+        <p class="intro-sub">A chemical malfunction has triggered a containment breach.<br>Solve the chemistry challenges. Stabilize the reactor. Escape.</p>
+        <div class="stage-list" style="width:100%;max-width:480px;">
+          <div class="stage-row"><span class="stage-num">01</span>Molecular Analysis Lab: Intermolecular Forces &amp; Intramolecular vs. Intermolecular</div>
+          <div class="stage-row"><span class="stage-num">02</span>Matter Storage Facility: Physical Properties of Solids, Liquids, Gases</div>
+          <div class="stage-row"><span class="stage-num">03</span>Water Systems Control: Unique Water Properties, Viscosity &amp; Surface Tension</div>
+          <div class="stage-row"><span class="stage-num">04</span>Thermal Reactor Core: Phase Changes, Boiling vs. Evaporation &amp; Heating Curves</div>
+          <div class="stage-row"><span class="stage-num">05</span>Reactor Command Center: Phase Diagrams &amp; AP Challenges</div>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--text-dim);margin-bottom:24px;">
+          28 Questions &nbsp;|&nbsp; 5 Lives &nbsp;|&nbsp; Timer Active
+        </div>
+        <button class="btn btn-primary" id="start-btn"><span>▶ INITIATE SEQUENCE</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== GAME SCREEN ===== -->
+  <div id="game-screen" class="screen">
+
+    <!-- HUD -->
+    <div id="hud">
+      <div class="hud-item">
+        <span class="label">Stage</span>
+        <span class="hud-val" id="hud-stage">1/5</span>
+      </div>
+      <div class="hud-sep"></div>
+      <div class="hud-item">
+        <span class="label">Question</span>
+        <span class="hud-val" id="hud-qnum">1/45</span>
+      </div>
+      <div class="hud-sep"></div>
+      <div class="hud-item">
+        <span class="label">Lives</span>
+        <div id="hud-lives">
+          <span class="life-icon" id="life-1">❤️</span>
+          <span class="life-icon" id="life-2">❤️</span>
+          <span class="life-icon" id="life-3">❤️</span>
+          <span class="life-icon" id="life-4">❤️</span>
+          <span class="life-icon" id="life-5">❤️</span>
+        </div>
+      </div>
+      <div class="hud-sep"></div>
+      <div class="hud-item">
+        <span class="label">Time</span>
+        <span class="hud-val" id="hud-timer">00:00</span>
+      </div>
+      <div class="hud-sep" style="flex:1;background:transparent;"></div>
+      <div id="progress-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span class="label">Progress</span>
+          <span id="progress-pct" class="label">0%</span>
+        </div>
+        <div id="progress-track"><div id="progress-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- Question Card -->
+    <div class="panel" id="question-card">
+      <div id="room-label" class="label">Room loading…</div>
+      <div id="q-number"></div>
+      <div id="question-text"></div>
+      <div id="choices"></div>
+      <div id="feedback"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+        <button class="btn btn-primary" id="next-btn" style="display:none;"><span>NEXT →</span></button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== TRANSITION SCREEN ===== -->
+  <div id="transition-screen" class="screen">
+    <div class="panel panel-glow" style="text-align:center;padding:56px 40px;">
+      <div class="transition-icon" id="trans-icon">✅</div>
+      <div class="transition-title" id="trans-title">Stage Complete</div>
+      <div class="transition-sub" id="trans-sub">SYSTEMS NOMINAL</div>
+      <div class="status-line">► POWER RESTORED</div>
+      <div class="status-line">► CONTAINMENT HOLDING</div>
+      <div class="status-line" id="trans-status3">► NEXT SECTOR UNLOCKED</div>
+      <br>
+      <button class="btn btn-primary" id="continue-btn"><span>CONTINUE ›</span></button>
+    </div>
+  </div>
+
+  <!-- ===== CINEMATIC SCREEN ===== -->
+  <div id="cinematic-screen" class="screen">
+    <div class="panel panel-glow" style="padding:56px 40px;">
+      <div style="text-align:center;">
+        <div style="font-size:64px;margin-bottom:24px;animation:pulse 1s ease-in-out infinite;">⚛</div>
+        <div class="cinematic-status">REACTOR STATUS: STABLE</div>
+        <div class="cinematic-line">► Containment Breach Prevented</div>
+        <div class="cinematic-line">► All Reactor Cores Nominal</div>
+        <div class="cinematic-line">► Facility Secure - Exit Unlocked</div>
+        <div class="cinematic-line" id="cin-time" style="animation-delay:1.6s;color:var(--yellow);">► Time: -</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== VICTORY SCREEN ===== -->
+  <div id="victory-screen" class="screen">
+    <div class="panel panel-glow">
+      <div style="text-align:center;">
+        <div style="font-size:52px;margin-bottom:16px;">🏆</div>
+        <div class="victory-title">Congratulations, Scientist</div>
+        <p class="victory-sub">You successfully stabilized the reactor and escaped the facility.</p>
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="stat-total">-</div>
+            <div class="stat-lbl">Questions Answered</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val green" id="stat-correct">-</div>
+            <div class="stat-lbl">Correct</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val red" id="stat-wrong">-</div>
+            <div class="stat-lbl">Incorrect</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val yellow" id="stat-acc">-</div>
+            <div class="stat-lbl">Accuracy</div>
+          </div>
+          <div class="stat-box" style="grid-column:1/-1;">
+            <div class="stat-val" id="stat-time">-</div>
+            <div class="stat-lbl">Final Time</div>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="play-again-btn"><span>↺ PLAY AGAIN</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== GAME OVER SCREEN ===== -->
+  <div id="gameover-screen" class="screen">
+    <div class="panel">
+      <div class="gameover-title">⚠ CONTAINMENT FAILURE</div>
+      <p class="gameover-sub">The reactor has gone critical. The facility is lost.</p>
+      <div class="stat-grid" style="max-width:400px;margin:0 auto 24px;">
+        <div class="stat-box">
+          <div class="stat-val green" id="go-correct">-</div>
+          <div class="stat-lbl">Correct</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val red" id="go-wrong">-</div>
+          <div class="stat-lbl">Incorrect</div>
+        </div>
+      </div>
+      <div style="text-align:center;">
+        <button class="btn btn-primary" id="restart-btn"><span>↺ RETRY MISSION</span></button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+/* ============================================================
+   REACTOR ESCAPE: Chemistry Challenge Game
+   Sections:
+     1. QUESTION DATA
+     2. GAME STATE
+     3. SOUND EFFECTS
+     4. TIMER
+     5. UI UPDATES
+     6. ROOM / STAGE LOGIC
+     7. QUESTION LOGIC
+     8. INITIALIZATION
+   ============================================================ */
+
+/* ==================== 1. QUESTION DATA ==================== */
+const STAGES = [
+  {
+    name: "Molecular Analysis Lab",
+    subtitle: "INTERMOLECULAR FORCES ANALYSIS",
+    icon: "🔬",
+    transition: "Molecular Analysis Complete",
+    transitionSub: "VENTILATION SYSTEMS RESTORED",
+    questions: [
+      // Topic: 3 Types of Intermolecular Forces
+      {
+        q: "Which of the following molecules exhibits dipole-dipole forces as its strongest intermolecular force?",
+        choices: ["CH4","CO2","HCl","H2O"],
+        answer: 2
+      },
+      {
+        q: "What is the primary type of intermolecular force responsible for holding nonpolar molecules like Iodine (I2) together in the solid state?",
+        choices: ["Ionic bonding","Dipole-dipole forces","Hydrogen bonding","London dispersion forces"],
+        answer: 3
+      },
+      {
+        q: "Which of the following substances will experience the strongest London dispersion forces?",
+        choices: ["F2","Cl2","Br2","I2"],
+        answer: 3
+      },
+      {
+        q: "In which of the following compounds is hydrogen bonding present?",
+        choices: ["H2S","CH3OH","CH3F","PH3"],
+        answer: 1
+      },
+      // Topic: Intramolecular vs. Intermolecular
+      {
+        q: "When a sample of liquid water boils and turns into steam, what happens to the bonds within the water molecules?",
+        choices: [
+          "The covalent O-H bonds break.",
+          "The intramolecular forces are strengthened.",
+          "The intermolecular hydrogen bonds break, but the intramolecular O-H bonds remain intact.",
+          "Both intramolecular and intermolecular bonds break completely."
+        ],
+        answer: 2
+      },
+      {
+        q: "Which statement correctly distinguishes between intramolecular and intermolecular forces?",
+        choices: [
+          "Intramolecular forces exist between neighboring molecules; intermolecular forces exist within a molecule.",
+          "Intramolecular forces determine chemical properties; intermolecular forces heavily influence physical properties like boiling point.",
+          "Intermolecular forces are always much stronger than intramolecular forces.",
+          "Intramolecular forces are broken during melting and freezing."
+        ],
+        answer: 1
+      }
+    ]
+  },
+  {
+    name: "Matter Storage Facility",
+    subtitle: "STATES OF MATTER CONTAINMENT",
+    icon: "🧪",
+    transition: "Matter Systems Stabilized",
+    transitionSub: "STORAGE CONTAINMENT SECURED",
+    questions: [
+      // Topic: Physical Properties of Solids, Liquids, Gases
+      {
+        q: "Which state of matter is characterized by having a definite volume but an indefinite shape?",
+        choices: ["Liquid","Solid","Gas","Plasma"],
+        answer: 0
+      },
+      {
+        q: "Why are gases easily compressible compared to liquids and solids?",
+        choices: [
+          "Gas particles are moving much faster.",
+          "Gas particles have much weaker intramolecular bonds.",
+          "There is a vast amount of empty space between gas particles.",
+          "Gas particles repel each other strongly."
+        ],
+        answer: 2
+      },
+      {
+        q: "Which type of solid is held together by the electrostatic attraction between oppositely charged ions, leading to a high melting point and brittleness?",
+        choices: ["Molecular solid","Ionic solid","Metallic solid","Nonpolar solid"],
+        answer: 1
+      }
+    ]
+  },
+  {
+    name: "Water Systems Control",
+    subtitle: "WATER PROPERTIES & SURFACE TENSION",
+    icon: "💧",
+    transition: "Water Cooling System Online",
+    transitionSub: "COOLANT FLOW NORMALIZED",
+    questions: [
+      // Topic: Unique Characteristics of Water
+      {
+        q: "Why does ice float on top of liquid water?",
+        choices: [
+          "Ice molecules have lower kinetic energy, which pushes them upward.",
+          "Hydrogen bonding creates an open, hexagonal crystalline structure in ice that makes it less dense than liquid water.",
+          "The intramolecular covalent bonds expand when water freezes.",
+          "Ice traps air pockets during the rapid freezing process."
+        ],
+        answer: 1
+      },
+      {
+        q: "Water has an unusually high specific heat capacity compared to other liquids of similar molar mass. What is the cause of this property?",
+        choices: [
+          "The presence of heavy oxygen atoms.",
+          "Strong intramolecular covalent network configurations.",
+          "Extensive intermolecular hydrogen bonding that requires a large amount of energy to disrupt.",
+          "High molecular geometry symmetry."
+        ],
+        answer: 2
+      },
+      // Topic: Viscosity and Surface Tension
+      {
+        q: "Which of the following changes will cause the viscosity of a liquid to decrease?",
+        choices: [
+          "Increasing the temperature of the liquid.",
+          "Increasing the strength of its intermolecular forces.",
+          "Increasing the size and length of the molecules.",
+          "Decreasing the surface area of the liquid."
+        ],
+        answer: 0
+      },
+      {
+        q: "Surface tension is best described as:",
+        choices: [
+          "The resistance of a liquid to flow continuously.",
+          "The inward force that minimizes the surface area of a liquid.",
+          "The escape of surface molecules into the vapor phase.",
+          "The adhesive forces between the liquid and the surface."
+        ],
+        answer: 1
+      },
+      {
+        q: "If a liquid has strong adhesive forces toward glass compared to its cohesive forces, what will its meniscus look like in a glass graduated cylinder?",
+        choices: [
+          "It will be perfectly flat.",
+          "It will curve upward at the edges (concave).",
+          "It will curve downward at the edges (convex).",
+          "It will split into separate layers."
+        ],
+        answer: 1
+      }
+    ]
+  },
+  {
+    name: "Thermal Reactor Core",
+    subtitle: "PHASE CHANGES & THERMAL DYNAMICS",
+    icon: "🔥",
+    transition: "Thermal Reactor Stabilized",
+    transitionSub: "CORE TEMPERATURE NOMINAL",
+    questions: [
+      // Topic: Names of Changes of State
+      {
+        q: "What is the correct term for a phase transition directly from a solid to a gas without passing through the liquid phase?",
+        choices: ["Deposition","Sublimation","Condensation","Vaporization"],
+        answer: 1
+      },
+      {
+        q: "Which of the following phase changes is exothermic (releases heat energy)?",
+        choices: ["Melting","Vaporization","Sublimation","Deposition"],
+        answer: 3
+      },
+      // Topic: Boiling vs. Evaporation
+      {
+        q: "Which statement correctly identifies a key difference between boiling and evaporation?",
+        choices: [
+          "Evaporation happens throughout the entire volume of the liquid, while boiling only happens at the surface.",
+          "Boiling occurs at any temperature, whereas evaporation requires a specific boiling point.",
+          "Evaporation is a cooling process, whereas boiling is not.",
+          "Boiling occurs when the vapor pressure of the liquid equals the atmospheric pressure, while evaporation occurs only at the surface below the boiling point."
+        ],
+        answer: 3
+      },
+      {
+        q: "If you take a sample of water up to the top of a high mountain where the atmospheric pressure is lower, how will its boiling point change?",
+        choices: [
+          "The boiling point will increase because it takes longer to heat up.",
+          "The boiling point will decrease because less vapor pressure is required to match the lower atmospheric pressure.",
+          "The boiling point will remain exactly 100 degrees Celsius because boiling point is a constant property.",
+          "Water cannot boil at high altitudes."
+        ],
+        answer: 1
+      },
+      // Topic: Heating Curve
+      {
+        q: "During a phase change on a heating curve (such as melting), what happens to the temperature and the kinetic energy of the substance?",
+        choices: [
+          "Both temperature and kinetic energy increase.",
+          "Temperature increases, but kinetic energy stays constant.",
+          "Temperature remains constant, and average kinetic energy remains constant.",
+          "Temperature remains constant because kinetic energy drops to zero."
+        ],
+        answer: 2
+      },
+      {
+        q: "On a standard heating curve, what does a flat, horizontal plateau line represent?",
+        choices: [
+          "A single phase heating up.",
+          "A phase change occurring where two states coexist in equilibrium.",
+          "The point where the substance decomposes chemically.",
+          "An instantaneous rise in kinetic energy."
+        ],
+        answer: 1
+      },
+      {
+        q: "Why is the horizontal plateau line for vaporization usually much wider than the plateau line for melting on a heating curve for water?",
+        choices: [
+          "Melting requires more energy than boiling.",
+          "It takes more energy to completely separate liquid molecules into a gas than to partially disrupt them from solid to liquid.",
+          "Gases have a lower heat capacity than solids.",
+          "Liquid water conducts heat slower than ice."
+        ],
+        answer: 1
+      },
+      {
+        q: "Which mathematical formula should be used to calculate the energy required to heat solid ice from -10 degrees Celsius to -2 degrees Celsius?",
+        choices: [
+          "q = m * delta H of fusion",
+          "q = m * c * delta T",
+          "q = m * delta H of vaporization",
+          "q = (P * V) / (R * T)"
+        ],
+        answer: 1
+      }
+    ]
+  },
+  {
+    name: "Reactor Command Center",
+    subtitle: "PHASE DIAGRAMS & AP CHALLENGES",
+    icon: "⚛",
+    transition: "Reactor Command Secured",
+    transitionSub: "ALL SYSTEMS NOMINAL - MISSION COMPLETE",
+    questions: [
+      // Topic: Phase Diagram
+      {
+        q: "What is defined by the \"Triple Point\" on a substance's phase diagram?",
+        choices: [
+          "The temperature and pressure where the substance disappears.",
+          "The conditions under which solid, liquid, and gas phases coexist in equilibrium.",
+          "The highest temperature at which a liquid can exist.",
+          "The transition point between sublimation and deposition."
+        ],
+        answer: 1
+      },
+      {
+        q: "If a phase diagram has a solid-liquid equilibrium line that tilts or slopes negatively (slanted to the left, like water), what does this indicate about the substance?",
+        choices: [
+          "The solid phase is denser than the liquid phase.",
+          "The liquid phase is denser than the solid phase.",
+          "The substance cannot exist as a gas at high pressure.",
+          "The triple point is non-existent."
+        ],
+        answer: 1
+      },
+      {
+        q: "What happens to a substance when its temperature and pressure exceed its Critical Point?",
+        choices: [
+          "It instantly solidifies.",
+          "It turns into plasma.",
+          "The distinction between liquid and gas disappears, forming a supercritical fluid.",
+          "The molecules break down into individual atoms."
+        ],
+        answer: 2
+      },
+      // AP Level Questions
+      {
+        q: "AP: Substance X has a higher vapor pressure at 25 degrees Celsius than Substance Y. Which of the following statements is fully supported by this observation?",
+        choices: [
+          "Substance X has a higher normal boiling point and stronger intermolecular forces than Substance Y.",
+          "Substance X has a lower normal boiling point and weaker intermolecular forces than Substance Y.",
+          "Substance X has a lower normal boiling point and stronger intermolecular forces than Substance Y.",
+          "Substance X has a higher normal boiling point and weaker intermolecular forces than Substance Y."
+        ],
+        answer: 1
+      },
+      {
+        q: "AP: Ethanol (CH3CH2OH) and dimethyl ether (CH3OCH3) both have an identical molecular weight of 46.07 g/mol. However, ethanol has a boiling point of 78.4 degrees Celsius while dimethyl ether has a boiling point of -24.0 degrees Celsius. Which of the following best explains this difference?",
+        choices: [
+          "Ethanol has greater polarizability due to an elongated structural shape.",
+          "Dimethyl ether forms stronger London dispersion forces because oxygen is in the center.",
+          "Ethanol molecules form an intermolecular hydrogen-bonding network, while dimethyl ether only exhibits weaker dipole-dipole interactions.",
+          "The covalent bonds inside dimethyl ether are easily cleaved at lower temperatures."
+        ],
+        answer: 2
+      },
+      {
+        q: "AP: A sample of an unknown pure substance is held at a constant pressure of 0.5 atm. As it is slowly heated from -50 degrees Celsius to 100 degrees Celsius, it changes directly from a solid to a gas. If the triple point of this substance is located at 1.2 atm and -10 degrees Celsius, which statement accounts for this phase change behavior?",
+        choices: [
+          "At pressures above the triple point pressure, substances can only undergo sublimation.",
+          "The liquid phase of this substance is only stable at pressures greater than 1.2 atm.",
+          "The heating process was performed too fast for liquid to form.",
+          "The solid-gas equilibrium boundary terminates exactly at the triple point."
+        ],
+        answer: 1
+      }
+    ]
+  }
+];
+
+// Explanation hints for wrong answers
+const EXPLANATIONS = {
+  "Which intermolecular force exists between all molecules?": "London dispersion forces (also called van der Waals forces) exist universally - even between nonpolar molecules - due to temporary dipoles.",
+  "Which intermolecular force is strongest (usually)?": "Hydrogen bonding is exceptionally strong because it involves highly electronegative atoms (N, O, F) bonded to hydrogen.",
+  "Which molecule can exhibit hydrogen bonding?": "Hydrogen bonding requires H bonded to N, O, or F. NH₃ qualifies; CH₄ and H₂S do not meet this criterion.",
+  "Which molecule is nonpolar?": "CO₂ is linear and symmetric, so its bond dipoles cancel, making it nonpolar overall.",
+  "What type of intermolecular force is primarily responsible for attractions between HCl molecules?": "HCl is a polar molecule, so dipole-dipole forces dominate between molecules.",
+  "Intramolecular forces are:": "Intra = within. Intramolecular forces hold atoms together inside a molecule (e.g., covalent bonds).",
+  "Which is an example of an intramolecular force?": "Covalent bonds are intramolecular - they hold atoms within a single molecule together.",
+  "Which state of matter has a definite shape and definite volume?": "Solids have fixed positions; particles vibrate in place, maintaining both shape and volume.",
+  "Which state of matter takes the shape of its container but has a fixed volume?": "Liquids flow and conform to container shape, but their particles are close enough to maintain a fixed volume.",
+  "Which state of matter is highly compressible?": "Gas particles are spread far apart with mostly empty space, making gases highly compressible.",
+  "Why are gases easily compressed?": "The large empty space between gas particles allows them to be pushed closer together under pressure.",
+  "Water has an unusually high boiling point because of:": "The O–H bonds in water enable strong hydrogen bonds, requiring more energy to overcome - raising the boiling point.",
+  "Which property of water allows insects to walk on its surface?": "Surface tension arises from cohesive hydrogen bonds between water molecules at the surface.",
+  "Ice floats on liquid water because:": "Ice's hexagonal crystal structure is less dense than liquid water, so it floats - a unique property critical to aquatic life.",
+  "Which liquid would generally have the highest viscosity?": "Honey has very strong intermolecular attractions and high molecular mass, making it flow very slowly.",
+  "Viscosity is a measure of:": "Viscosity describes how much a fluid resists flowing. Honey has high viscosity; water has low viscosity.",
+  "Which liquid property results from cohesive forces between molecules?": "Surface tension is caused by cohesive forces - molecules at the surface attract each other inward.",
+  "The change from solid directly to gas is called:": "Sublimation bypasses the liquid phase. Dry ice (solid CO₂) is a common example.",
+  "The change from gas directly to solid is called:": "Deposition is the reverse of sublimation. Frost forming on a cold window is an example.",
+  "The change from liquid to gas is called:": "Vaporization includes both evaporation (at the surface) and boiling (throughout the liquid).",
+  "The change from gas to liquid is called:": "Condensation releases energy as gas particles slow down and form a liquid.",
+  "The change from solid to liquid is called:": "Melting absorbs energy, breaking the rigid intermolecular structure of a solid.",
+  "The change from liquid to solid is called:": "Freezing releases energy as particles slow and lock into a crystalline structure.",
+  "Evaporation occurs:": "Evaporation happens only at the surface, where high-energy molecules escape into the gas phase below the boiling point.",
+  "Boiling occurs when:": "Boiling occurs when vapor pressure equals atmospheric pressure, forming bubbles throughout the liquid.",
+  "Which process can occur below the boiling point?": "Evaporation can happen at any temperature since surface molecules always have a range of energies.",
+  "During a phase change, the temperature of a pure substance:": "Temperature stays constant during a phase change because energy goes into changing the state, not raising temperature.",
+  "On a heating curve, the flat sections represent:": "Flat regions on a heating curve are plateaus where phase changes occur at constant temperature.",
+  "During melting, added energy is used primarily to:": "Energy during melting breaks intermolecular forces, not covalent bonds, allowing the substance to flow.",
+  "Which segment of a heating curve represents a solid being warmed?": "The sloped section before the first plateau shows temperature rising as the solid absorbs heat.",
+  "Which segment of a heating curve represents boiling?": "The second flat plateau on a heating curve is the boiling plateau where liquid converts to gas.",
+  "The critical point on a phase diagram represents:": "Above the critical point, liquid and gas phases become indistinguishable - it's a supercritical fluid.",
+  "The triple point is the condition at which:": "The triple point is the unique combination of temperature and pressure where all three phases coexist.",
+  "On most phase diagrams, increasing temperature at constant pressure can cause:": "Moving right along a horizontal pressure line crosses solid→liquid→gas boundaries.",
+  "Which substance would likely have the highest boiling point?": "H₂O has the strongest hydrogen bonds (O is more electronegative than N or F in this context), giving it the highest boiling point.",
+  "Which substance relies primarily on London dispersion forces?": "CH₄ is nonpolar and symmetric, so it only has London dispersion forces between molecules.",
+  "Which property is generally greatest in gases?": "Gases are highly compressible due to vast empty space between particles.",
+  "As intermolecular forces become stronger, boiling point generally:": "Stronger IMFs require more energy to overcome, raising the boiling point.",
+  "Which statement correctly compares intermolecular and intramolecular forces?": "Intramolecular forces (like covalent bonds) hold atoms together within a single molecule.",
+  "⭐ AP Challenge: Which substance is expected to have the highest boiling point?": "H₂O has the highest boiling point (100°C) due to very strong hydrogen bonds from oxygen's high electronegativity.",
+  "⭐ AP Challenge: A liquid has unusually high viscosity and surface tension. Which conclusion is most reasonable?": "High viscosity and surface tension both reflect strong intermolecular attractive forces between molecules.",
+  "⭐ AP Challenge: On a phase diagram, a substance's solid-liquid equilibrium line slopes negatively. This indicates that:": "A negative slope means increasing pressure lowers the melting point - liquid is denser than solid (like water/ice).",
+  "⭐ AP Challenge: During the boiling plateau of a heating curve, which statement is correct?": "During boiling, temperature stays constant. Energy increases potential energy by breaking intermolecular forces.",
+  "⭐ AP Challenge: Which intermolecular force is primarily responsible for the unusually high surface tension of water?": "Water's high surface tension comes from its extensive hydrogen-bonding network at the surface."
+};
+
+/* ==================== 2. GAME STATE ==================== */
+const state = {
+  stageIndex:      0,  // current stage (0-based)
+  questionIndex:   0,  // current question within stage
+  globalQIndex:    0,  // overall question number (1-based display)
+  lives:           5,
+  correctCount:    0,
+  wrongCount:      0,
+  totalQuestions:  0,
+  answered:        false,
+  timerInterval:   null,
+  elapsedSeconds:  0,
+  muted:           false
+};
+
+// Count total questions
+STAGES.forEach(s => state.totalQuestions += s.questions.length);
+
+/* ==================== 3. SOUND EFFECTS ==================== */
+// Web Audio API - synthesized tones, no external files needed
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration, type = 'sine', gain = 0.3) {
+  if (state.muted) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  try {
+    const osc = ctx.createOscillator();
+    const gainNode = ctx.createGain();
+    osc.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gainNode.gain.setValueAtTime(gain, ctx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + duration);
+  } catch(e) {}
+}
+
+function playCorrect() {
+  playTone(523, 0.12, 'sine', 0.2);
+  setTimeout(() => playTone(659, 0.12, 'sine', 0.2), 100);
+  setTimeout(() => playTone(784, 0.18, 'sine', 0.2), 200);
+}
+
+function playWrong() {
+  playTone(200, 0.18, 'sawtooth', 0.2);
+  setTimeout(() => playTone(150, 0.25, 'sawtooth', 0.15), 150);
+}
+
+function playVictory() {
+  [523,659,784,1047].forEach((f,i) => setTimeout(() => playTone(f, 0.3, 'sine', 0.2), i*120));
+}
+
+/* ==================== 4. TIMER ==================== */
+function startTimer() {
+  state.elapsedSeconds = 0;
+  clearInterval(state.timerInterval);
+  state.timerInterval = setInterval(() => {
+    state.elapsedSeconds++;
+    updateTimerDisplay();
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(state.timerInterval);
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+
+function updateTimerDisplay() {
+  document.getElementById('hud-timer').textContent = formatTime(state.elapsedSeconds);
+}
+
+/* ==================== 5. UI UPDATES ==================== */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function updateHUD() {
+  const stage = STAGES[state.stageIndex];
+  document.getElementById('hud-stage').textContent  = (state.stageIndex + 1) + '/5';
+  document.getElementById('hud-qnum').textContent   = state.globalQIndex + '/' + state.totalQuestions;
+
+  // Lives
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById('life-' + i);
+    el.classList.toggle('lost', i > state.lives);
+  }
+
+  // Progress bar
+  const pct = Math.round(((state.globalQIndex - 1) / state.totalQuestions) * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent  = pct + '%';
+}
+
+function setChoicesDisabled(disabled) {
+  document.querySelectorAll('.choice-btn').forEach(b => b.disabled = disabled);
+}
+
+/* ==================== 6. ROOM / STAGE LOGIC ==================== */
+const LETTERS = ['A','B','C','D'];
+
+function loadQuestion() {
+  const stage = STAGES[state.stageIndex];
+  const q     = stage.questions[state.questionIndex];
+  state.answered = false;
+
+  // Room label
+  document.getElementById('room-label').textContent = 'Stage ' + (state.stageIndex+1) + ': ' + stage.name;
+
+  // Question number
+  document.getElementById('q-number').textContent =
+    'Question ' + state.globalQIndex + ' of ' + state.totalQuestions;
+
+  // Question text
+  document.getElementById('question-text').textContent = q.q;
+
+  // Build choices
+  const choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+  q.choices.forEach((choice, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<span class="letter">${LETTERS[i]}</span><span>${choice}</span>`;
+    btn.addEventListener('click', () => handleAnswer(i));
+    choicesEl.appendChild(btn);
+  });
+
+  // Hide feedback & next
+  const fb = document.getElementById('feedback');
+  fb.style.display = 'none';
+  fb.className = 'feedback';
+  document.getElementById('next-btn').style.display = 'none';
+
+  updateHUD();
+
+  // Re-animate card
+  const card = document.getElementById('question-card');
+  card.style.animation = 'none';
+  void card.offsetWidth; // reflow
+  card.style.animation = '';
+}
+
+function handleAnswer(choiceIndex) {
+  if (state.answered) return;
+  state.answered = true;
+
+  const stage = STAGES[state.stageIndex];
+  const q = stage.questions[state.questionIndex];
+  const correct = (choiceIndex === q.answer);
+
+  const btns = document.querySelectorAll('.choice-btn');
+  setChoicesDisabled(true);
+
+  // Mark correct answer green
+  btns[q.answer].classList.add('correct');
+
+  const fb = document.getElementById('feedback');
+
+  if (correct) {
+    state.correctCount++;
+    playCorrect();
+    btns[choiceIndex].classList.add('correct');
+    fb.className = 'correct';
+    fb.innerHTML = `Correct! Well done.`;
+    fb.style.display = 'block';
+  } else {
+    state.wrongCount++;
+    state.lives--;
+    playWrong();
+    btns[choiceIndex].classList.add('wrong');
+
+    fb.className = 'wrong';
+    fb.innerHTML = `Incorrect. Correct Answer: <strong>${LETTERS[q.answer]}</strong>`;
+    fb.style.display = 'block';
+
+    // Update lives display immediately
+    for (let i = 1; i <= 5; i++) {
+      document.getElementById('life-' + i).classList.toggle('lost', i > state.lives);
+    }
+
+    if (state.lives <= 0) {
+      setTimeout(() => showGameOver(), 1600);
+      return;
+    }
+  }
+
+  document.getElementById('next-btn').style.display = 'inline-flex';
+}
+
+function advanceQuestion() {
+  state.questionIndex++;
+  state.globalQIndex++;
+
+  const stage = STAGES[state.stageIndex];
+
+  if (state.questionIndex >= stage.questions.length) {
+    // Stage complete
+    showTransition();
+  } else {
+    loadQuestion();
+  }
+}
+
+function showTransition() {
+  const stage = STAGES[state.stageIndex];
+  document.getElementById('trans-icon').textContent  = stage.icon;
+  document.getElementById('trans-title').textContent = stage.transition;
+  document.getElementById('trans-sub').textContent   = stage.transitionSub;
+
+  if (state.stageIndex === STAGES.length - 1) {
+    document.getElementById('trans-status3').textContent = '► EXIT UNLOCKED - ESCAPE IMMINENT';
+  } else {
+    document.getElementById('trans-status3').textContent = '► NEXT SECTOR UNLOCKED';
+  }
+
+  showScreen('transition-screen');
+}
+
+function continueAfterTransition() {
+  state.stageIndex++;
+
+  if (state.stageIndex >= STAGES.length) {
+    // All done - show cinematic
+    showCinematic();
+  } else {
+    state.questionIndex = 0;
+    showScreen('game-screen');
+    loadQuestion();
+  }
+}
+
+/* ==================== CINEMATIC & VICTORY ==================== */
+function showCinematic() {
+  stopTimer();
+  playVictory();
+  document.getElementById('cin-time').textContent = '► Mission Completed In: ' + formatTime(state.elapsedSeconds);
+
+  showScreen('cinematic-screen');
+
+  setTimeout(() => {
+    showVictory();
+  }, 4000);
+}
+
+function showVictory() {
+  const total = state.correctCount + state.wrongCount;
+  const acc   = total > 0 ? Math.round((state.correctCount / total) * 100) : 0;
+
+  document.getElementById('stat-total').textContent   = total;
+  document.getElementById('stat-correct').textContent = state.correctCount;
+  document.getElementById('stat-wrong').textContent   = state.wrongCount;
+  document.getElementById('stat-acc').textContent     = acc + '%';
+  document.getElementById('stat-time').textContent    = formatTime(state.elapsedSeconds);
+
+  showScreen('victory-screen');
+}
+
+/* ==================== GAME OVER ==================== */
+function showGameOver() {
+  stopTimer();
+  document.getElementById('go-correct').textContent = state.correctCount;
+  document.getElementById('go-wrong').textContent   = state.wrongCount;
+  showScreen('gameover-screen');
+}
+
+/* ==================== RESET ==================== */
+function resetGame() {
+  state.stageIndex    = 0;
+  state.questionIndex = 0;
+  state.globalQIndex  = 1;
+  state.lives         = 5;
+  state.correctCount  = 0;
+  state.wrongCount    = 0;
+  state.answered      = false;
+  state.elapsedSeconds = 0;
+  stopTimer();
+}
+
+/* ==================== 8. INITIALIZATION ==================== */
+document.addEventListener('DOMContentLoaded', () => {
+
+  // Start button
+  document.getElementById('start-btn').addEventListener('click', () => {
+    resetGame();
+    showScreen('game-screen');
+    loadQuestion();
+    startTimer();
+  });
+
+  // Next button
+  document.getElementById('next-btn').addEventListener('click', advanceQuestion);
+
+  // Continue (transition)
+  document.getElementById('continue-btn').addEventListener('click', continueAfterTransition);
+
+  // Restart
+  document.getElementById('restart-btn').addEventListener('click', () => {
+    resetGame();
+    showScreen('game-screen');
+    loadQuestion();
+    startTimer();
+  });
+
+  // Play again
+  document.getElementById('play-again-btn').addEventListener('click', () => {
+    resetGame();
+    showScreen('intro-screen');
+  });
+
+  // Mute
+  const muteBtn = document.getElementById('mute-btn');
+  muteBtn.addEventListener('click', () => {
+    state.muted = !state.muted;
+    muteBtn.textContent = state.muted ? '🔇' : '🔊';
+    // Unlock audio context on first interaction
+    if (!state.muted) getAudioCtx();
+  });
+
+  // Unlock audio on first any click (iOS/browsers require user gesture)
+  document.body.addEventListener('click', () => { getAudioCtx(); }, { once: true });
+});
+</script>
+</body>
+</html>
